@@ -838,7 +838,7 @@ a árvore — ficava na fila atrás delas por 9 a 30s.
 - **A espera pelo chunk não aparece em `grep` de `src/`.** Nenhuma rota tem
   `loader`, `beforeLoad`, `<Suspense>` nem `React.lazy`, e a primeira leitura
   do bug concluiu daí que o router não tinha o que aguardar. A fronteira quem escreve
-  é o PLUGIN de build: `tanstackRouter({ autoCodeSplitting: true })`, em
+  é o PLUGIN de build: `tanstackRouter({ target: 'react', autoCodeSplitting: true })`, em
   `vite.config.ts`, faz de cada rota um chunk sob demanda, e o router só troca
   a árvore depois de baixá-lo. *Ausência no `src/` não prova ausência no
   bundle* — antes de concluir que algo não espera, conferir o que o build gera
@@ -1627,11 +1627,14 @@ errado. `.test.ts` continua reservado pro e2e que sobe a app, como no `server/`.
 `.github/workflows/check.yml` está ativo e passa verde quando disparado à mão,
 mas **nunca disparou sozinho**: todas as execuções da história do repo são
 `workflow_dispatch`. A causa não foi achada, e o que já se descartou não precisa
-ser investigado de novo — o arquivo está em `main` e em `dev`, o workflow está
-`active`, o bloco `on:` é idêntico ao do `build.yml` do servidor (que dispara),
-e o repo não é fork. O que segue valendo é o CI do servidor, que a cada PR e
-push de lá compila e typecheca o `dev`/`main` deste repo por checkout cruzado —
-mas não roda lint nem teste daqui. Os dois ignoram mudança só de `**.md`.
+ser investigado de novo — o Actions está habilitado com `allowed_actions: all`
+(conferido em 07/12/2026 com a conta dona do repo), o arquivo está em `main`,
+em `dev` e na branch de cada PR, o workflow está `active`, o bloco `on:` é
+idêntico ao do `build.yml` do servidor (que dispara), e o repo não é fork. Os
+dois workflows têm `paths-ignore: ['**.md']`, então PR só de documentação não
+dispara nenhum dos dois e não serve de teste. O que segue valendo é o CI do
+servidor, que a cada PR e push de lá compila e typecheca o `dev`/`main` deste
+repo por checkout cruzado — mas não roda lint nem teste daqui.
 
 **O domínio continua sem plugins**, e é por isso que são dois projetos e não uma
 config: `domain/` é puro por regra (o `biome.json` bloqueia React, Router, Query
