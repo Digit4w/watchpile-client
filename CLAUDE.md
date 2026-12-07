@@ -1428,8 +1428,15 @@ Decisões do brief que a tela sente direto:
   lista não ganham selo**, porque a coluna `Status` já diz. A primeira forma,
   um ✓ no contador, foi mergeada (#44) e derrubada no mesmo dia: o mockup dela
   mediu a geometria, não a aparência. Ele também achou um defeito anterior:
-  `1094 / 1094` no piso de 133px encolhe os botões `+`/`−` a 20px, porque eles
-  não são `shrink-0`. Está no handoff, como ciclo próprio
+  `1094 / 1094` no piso de 133px encolhia os botões `+`/`−` a 20px, porque eles
+  não eram `shrink-0`. **Corrigido em 07/12/2026, decisão do dono:** os botões da
+  carta não encolhem nunca, e quem cede é o número, que tem três formas —
+  normal (`1094 / 1094`, 11px), compacta só quando a normal não cabe
+  (`1094/1094`, 10px) e, como último recurso, cortada com o valor inteiro no
+  `title`. A troca se MEDE: dois medidores invisíveis em `absolute` dão a
+  largura natural de cada forma, a fenda `flex-1 min-w-0` dá o espaço, e como
+  nenhuma das três medidas depende da forma à vista a decisão não oscila
+  (`domain/counter-fit.ts`, com spec; `CardCounter` em `entry-progress.tsx`)
 - **`asks_total` não existe mais** (`0045`). Ele dizia se a folha de criar obra
   pergunta o total, e a resposta já estava no modelo: o campo é OPCIONAL e em
   branco produz o mesmo `null`. `initialTotal` tem dois casos, não três. A peça
