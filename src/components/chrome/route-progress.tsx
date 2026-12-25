@@ -8,7 +8,7 @@ import './route-progress.css'
  * **Por que existe.** O TanStack Router escreve a URL no clique e só troca a
  * árvore quando o chunk da rota chega. Enquanto isso a sidebar já acende o
  * destino novo e a tela segue na antiga, sem nada dizendo que algo está a
- * caminho — foi o bug de 14/09 (HANDOFF), em que a espera chegava a 30 s atrás
+ * caminho — foi o bug de 14/09, em que a espera chegava a 30 s atrás
  * das imagens. A fila de arte (`lib/art-gate.ts`) tirou a causa daquela
  * espera; esta faixa é o que impede qualquer espera futura de parecer
  * congelamento.

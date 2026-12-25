@@ -17,7 +17,8 @@ import { settingsCopy } from '@/routes/-settings.copy'
  * `ICON_SET` é `Record<IconName, LucideIcon>`, e `IconName` deriva do `z.enum`
  * do contrato: o compilador já exige que o mapa cubra exatamente o acervo do
  * servidor (`icon-set.ts`). Escrever a lista de novo neste arquivo seria
- * justamente o que o brief 3.7 proíbe — e o item 10 do handoff descreve.
+ * justamente o que o brief 3.7 proíbe: duas contas da mesma lista, e a daqui
+ * ficaria pra trás calada.
  *
  * A ordem é a do objeto literal, que é a da curadoria: os de tela primeiro, os
  * genéricos por último. Ordenar alfabeticamente perderia esse agrupamento.

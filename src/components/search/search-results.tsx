@@ -144,8 +144,8 @@ function ResultCard({ result, type }: { result: SearchResult; type: string }) {
  *
  * **O atalho passou a apontar pra obra em 01/09/2026**, quando `/library/:id`
  * nasceu. Antes ele levava a `/library` com o título no filtro — contorno de
- * quando não havia tela de detalhe, e o handoff já registrava que o destino é
- * que precisava melhorar, não a carta ganhar peças.
+ * quando não havia tela de detalhe. O que precisava melhorar era o destino,
+ * não a carta ganhar peças.
  */
 function OwnedCard({
   result,

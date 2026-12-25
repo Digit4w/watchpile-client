@@ -7,7 +7,7 @@
  * provedor — medido com o aquecimento rodando: **p50 10 s, p90 14 s**. Uma
  * grade de cartas ocupava as seis, e o chunk da próxima rota ficava na fila
  * atrás delas: a URL trocava, a sidebar acendia a rota nova, e a tela seguia na
- * antiga por 9 a 30 s. Era o bug "a URL troca e a rota não" (HANDOFF).
+ * antiga por 9 a 30 s. Era o bug "a URL troca e a rota não".
  *
  * **Quatro, e o número é o que SOBRA:** seis conexões menos duas livres para o
  * que a navegação precisa — o chunk da rota e a consulta dela. Com quatro

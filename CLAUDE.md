@@ -547,8 +547,10 @@ critério é legibilidade a **12px dentro do selo de vidro** — não quantidade
   roda self-hosted, sem CDN
 - **A lista NÃO se escreve aqui.** Ela é `z.enum` no servidor e chega por
   `api-types.ts` (brief, 3.7). São **94 glifos** desde 31/08/2026, curados
-  medindo a 12px. Duplicá-la deste lado é o erro que o item 10 do handoff já
-  descreve
+  medindo a 12px. Duplicá-la deste lado faria duas contas da mesma lista, e a
+  daqui ficaria pra trás calada; `ICON_SET` é `Record<IconName, LucideIcon>`
+  com `IconName` derivado do enum, então o compilador já exige que o mapa cubra
+  exatamente o acervo do servidor (`components/media/icon-set.ts`)
 - **Sem ícone de marca.** O Lucide removeu os dele por trademark, então tipo
   definido pela plataforma ("vídeos do YouTube") usa o grupo de tela:
   `monitor-play`, `circle-play`, `video`, `list-video`, `play`
@@ -801,7 +803,7 @@ que a página está errada, conferir se o ambiente que a mede está vivo —
 
 O bug *"a URL troca e a tela não"*, relatado em 14/09 e reproduzido em 15/09
 contra uma cópia da biblioteca de 1.442 obras (design system, seção 5 e
-trigésima terceira leva; HANDOFF). **A causa era de rede, e não do router:** o
+trigésima terceira leva). **A causa era de rede, e não do router:** o
 servidor fala HTTP/1.1, o navegador abre seis conexões por origem, e arte fria
 esperando cota do provedor segurava cada conexão 10–15s. Uma grade de cartas
 ocupava as seis, e o chunk da próxima rota — que o router espera antes de trocar
@@ -833,6 +835,13 @@ a árvore — ficava na fila atrás delas por 9 a 30s.
   a prova de que a rota não trava é um proxy HTTP/1.1 que segura só as respostas
   de arte, no `preview`, com o instrumento medindo a troca do CONTEÚDO e nunca a
   da URL — que é o próprio sintoma
+- **A espera pelo chunk não aparece em `grep` de `src/`.** Nenhuma rota tem
+  `loader`, `beforeLoad`, `<Suspense>` nem `React.lazy`, e a primeira leitura
+  do bug concluiu daí que o router não tinha o que aguardar. A fronteira quem escreve
+  é o PLUGIN de build: `tanstackRouter({ target: 'react', autoCodeSplitting: true })`, em
+  `vite.config.ts`, faz de cada rota um chunk sob demanda, e o router só troca
+  a árvore depois de baixá-lo. *Ausência no `src/` não prova ausência no
+  bundle* — antes de concluir que algo não espera, conferir o que o build gera
 
 ## O menu de `⋯` é UM — `components/menu/action-menu.tsx`
 
@@ -898,6 +907,12 @@ quem não tem vínculo com provedor nenhum.
 - **`Entry` em `domain/media.ts` ganhou o campo à mão**, que é a dívida já
   listada: o tipo é escrito à mão contra o brief 3.7, e trocá-lo pelo gerado é
   refactor próprio
+- **Quem atualizou pra `0.2.1` perdeu a arte guardada, e é esperado.** O
+  servidor passou a gravar o cache ao lado do banco (`a1cef8b` no `server/`);
+  antes ele caía relativo ao diretório do processo — no Docker, fora do volume
+  `/data`. Grade sem arte depois desse upgrade não é defeito daqui: linha de
+  `art_cache` sem arquivo se apaga na leitura (`art.store.ts`), e a arte volta
+  sob demanda ou por `Fill in missing artwork`
 
 ## A fileira de chips de `/library` se mede — `domain/chip-fit.ts`
 
@@ -1353,7 +1368,9 @@ e o acompanhamento em `hooks/queries/logs/use-log-stream.ts`.
   milissegundo
 - **`Copy` usa `navigator.clipboard`, que exige contexto SEGURO.** Em
   `http://hermes.local` ele não existe, e a peça cai em *Couldn't copy*. Pendência
-  registrada no handoff, não esquecimento
+  em aberto, não esquecimento: falta decidir se o `Copy` some fora de contexto
+  seguro ou se ganha um fallback. O spec finge o `navigator.clipboard`, então
+  verde ali não prova o caso
 - **Conferir no navegador exige saber qual BUILD está na tela.** Duas conferências
   "falharam" com a página ainda rodando o bundle anterior, vindo do cache
 
@@ -1606,6 +1623,19 @@ então não há convenção nova a lembrar e um arquivo não tem como cair no pr
 errado. `.test.ts` continua reservado pro e2e que sobe a app, como no `server/`.
 `pre-push` do lefthook roda a suíte inteira.
 
+**E o `pre-push` é, na prática, a única rede de lint e teste deste repo.** O
+`.github/workflows/check.yml` está ativo e passa verde quando disparado à mão,
+mas **nunca disparou sozinho**: todas as execuções da história do repo são
+`workflow_dispatch`. A causa não foi achada, e o que já se descartou não precisa
+ser investigado de novo — o Actions está habilitado com `allowed_actions: all`
+(conferido em 07/12/2026 com a conta dona do repo), o arquivo está em `main`,
+em `dev` e na branch de cada PR, o workflow está `active`, o bloco `on:` é
+idêntico ao do `build.yml` do servidor (que dispara), e o repo não é fork. Os
+dois workflows têm `paths-ignore: ['**.md']`, então PR só de documentação não
+dispara nenhum dos dois e não serve de teste. O que segue valendo é o CI do
+servidor, que a cada PR e push de lá compila e typecheca o `dev`/`main` deste
+repo por checkout cruzado — mas não roda lint nem teste daqui.
+
 **O domínio continua sem plugins**, e é por isso que são dois projetos e não uma
 config: `domain/` é puro por regra (o `biome.json` bloqueia React, Router, Query
 e o `httpClient` lá dentro), e carregar o plugin do React mais um DOM inteiro pra
@@ -1723,14 +1753,25 @@ Adaptador de biblioteca (`fit-compactor.ts`, `resize-constraint.ts`) não tem
 teste: o que dava pra afirmar sobre eles só se prova mexendo no navegador, e foi
 assim que os bugs de verdade apareceram.
 
+A janela das grades virtualizadas tem a mesma divisão: a conta da fatia é
+`domain/grid-window.ts`, com spec, e quem mede o DOM é `hooks/use-grid-window.ts`,
+sem teste, usado pelos quatro modos de `/library`, os três de `/piles`, a
+grade de `/piles/:id` e os widgets da Home. **O `ResizeObserver` dele MEDE, não só
+recalcula** — foi o conserto da `0.2.2` (`16b6144`). A medição depende de
+`count` desde `a5b8e65`, que a tirou de todo render, e o observador chamava só
+`recompute`, que usa as métricas guardadas: a grade ficava presa nas colunas da
+largura em que montou, e o Electron maximizado deixava a tela vazia abaixo da
+dobra. O comentário ao lado dizia que o observador cobria a largura, e não
+cobria. Só se confere no navegador, alargando a janela com a grade montada.
+
 **Do lado do componente a dívida é quase tudo**: são 93 arquivos em
 `components/`, e **nove** têm spec — `edit-entry-sheet` e `choice-picker`, mais
 `entry-progress`, `search-scope`, `preferences-section`, `pile-picker`,
 `library-menu`, `type-providers-field` e `time-box`, que entraram em 10/09/2026 —
 os cinco primeiros esgotaram a ordem de risco do item 27, e os dois últimos
 nasceram junto das peças, que é a regra daqui pra frente. A regra
-acima vale daqui pra frente; **cobrir o que já existe é item próprio do
-handoff**, e não se faz em varredura — o critério é o mesmo, e componente que só
+acima vale daqui pra frente; **cobrir o que já existe é trabalho próprio**, e
+não se faz em varredura — o critério é o mesmo, e componente que só
 compõe continua fora.
 
 **Há um terceiro `.spec.tsx` que não é de componente, e ele é o modelo de um

@@ -90,7 +90,7 @@ function FirstRunGate({ children }: { children: ReactNode }) {
  *
  * `status` e não `isLoading`: `status` cobre o intervalo inteiro entre o clique
  * e a árvore nova comitada, que é exatamente o intervalo em que a URL já trocou
- * e a tela ainda não — o sintoma do bug de 14/09 (HANDOFF).
+ * e a tela ainda não — o sintoma do bug de 14/09.
  */
 function RouterProgress() {
   const pending = useRouterState({

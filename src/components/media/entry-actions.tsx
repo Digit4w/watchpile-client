@@ -156,7 +156,7 @@ export function EntryActions({
      * botões (`CARD_SHORTCUT`), que juntos ocupam ~76×32 no centro — o resto da
      * carta passa direto pro link.
      *
-     * O `opacity` FICA aqui, e o item 12 do handoff propunha tirá-lo: o
+     * O `opacity` FICA aqui, embora já se tenha proposto tirá-lo: o
      * problema nunca foi o contexto de empilhamento que ele cria, porque a
      * camada vem DEPOIS do link no DOM e os dois estão em `z-index` automático,
      * então os botões dela já pintam por cima. Era o `pointer-events`.
