@@ -35,8 +35,9 @@ jobs:
           New-Item -ItemType Directory pack/desktop | Out-Null
           Copy-Item (Get-Command node).Source pack/node.exe
           Copy-Item desktop/dist, desktop/measure -Destination pack/desktop -Recurse
-          New-Item -ItemType Directory pack/desktop/node_modules | Out-Null
-          Copy-Item desktop/node_modules/@gpuix -Destination pack/desktop/node_modules -Recurse
+          # Inteira, menos o empacotador: o GPUIX tem dependências próprias.
+          Copy-Item desktop/node_modules -Destination pack/desktop -Recurse
+          Remove-Item pack/desktop/node_modules/esbuild, pack/desktop/node_modules/@esbuild, pack/desktop/node_modules/.bin -Recurse -Force -ErrorAction SilentlyContinue
           Copy-Item desktop/measure/measure.cmd pack/measure.cmd
 
       - uses: actions/upload-artifact@v4
