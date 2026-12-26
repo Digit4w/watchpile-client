@@ -198,16 +198,22 @@ async function electron() {
 
 try {
   console.log(
-    `${process.platform} ${process.arch}, 1443 titles, window 1280x800`,
+    `${process.platform} ${process.arch}, 1443 titles, window 1280x800, covers ${process.env.MEASURE_COVER ?? '425x600'}`,
   )
   execFileSync(
     process.execPath,
     [join(import.meta.dirname, 'library.mjs'), appDir, folder],
     { stdio: ['ignore', 'ignore', 'inherit'] },
   )
-  await gpuix()
-  await wait(2000)
-  await electron()
+  // `MEASURE_ONLY=electron` (ou `gpuix`) mede um app só.
+  const only = process.env.MEASURE_ONLY
+  if (only !== 'electron') {
+    await gpuix()
+    await wait(2000)
+  }
+  if (only !== 'gpuix') {
+    await electron()
+  }
 } finally {
   await wait(1500)
   rmSync(folder, { recursive: true, force: true, maxRetries: 5 })

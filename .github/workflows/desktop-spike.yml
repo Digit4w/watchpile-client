@@ -54,7 +54,23 @@ jobs:
           Start-Process -Wait (Get-Item *.exe).FullName -ArgumentList '/S'
           Get-ChildItem "$env:LOCALAPPDATA/Programs" | Select-Object Name
 
+      # A cópia publicada, para medir num PC sem mexer no app instalado nele.
+      - name: pack the published Electron app
+        run: Copy-Item "$env:LOCALAPPDATA/Programs/watchpile-server" electron-pack -Recurse
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: watchpile-electron-windows
+          path: electron-pack
+          retention-days: 5
+
       # O runner não tem placa de vídeo: o desenho é por software e o número não
       # vale como o de um PC. O que este passo prova é que o roteiro funciona.
       - name: measure
+        run: ./pack/node.exe ./pack/desktop/measure/run.mjs
+
+      - name: measure with small covers
+        env:
+          MEASURE_COVER: 150x212
+          MEASURE_ONLY: electron
         run: ./pack/node.exe ./pack/desktop/measure/run.mjs

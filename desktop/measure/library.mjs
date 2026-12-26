@@ -13,8 +13,10 @@ import { crc32, deflateSync } from 'node:zlib'
  * memória é a imagem DECODIFICADA, então o conteúdo não importa e o tamanho sim.
  */
 const COUNT = 1443
-const WIDTH = 425
-const HEIGHT = 600
+// `MEASURE_COVER=150x212` mede com capa menor, para saber quanto da memória é dela.
+const [WIDTH, HEIGHT] = (process.env.MEASURE_COVER ?? '425x600')
+  .split('x')
+  .map(Number)
 
 function chunk(type, data) {
   const body = Buffer.concat([Buffer.from(type), data])
