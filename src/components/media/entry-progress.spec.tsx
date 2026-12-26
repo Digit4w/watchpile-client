@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Entry } from '@/domain/media'
 import { render } from '@/test/render'
 import { EntryProgress } from './entry-progress'
@@ -207,5 +207,88 @@ describe('EntryProgress', () => {
     await screen.findByText('999 / ?')
 
     expect(plus()).toBeEnabled()
+  })
+})
+
+/**
+ * O número da CARTA escolhe a forma MEDINDO (07/12/2026), e o jsdom não faz
+ * layout — toda largura ali é zero. Então o que estes testes conferem é só a
+ * RENDERIZAÇÃO de cada forma com a medição simulada: dada a largura, qual texto
+ * aparece e o que sobra pra quem não enxerga. **Não afirmam que cabe**, nem que
+ * os botões ficam com 28px — isso é geometria, e se confere no navegador. A
+ * regra de decisão é pura e tem spec próprio (`domain/counter-fit.spec.ts`).
+ *
+ * A simulação lê o que a peça mede: a fenda (quem contém os medidores) e os
+ * dois medidores (`aria-hidden`, o normal é o que tem espaço em volta da barra).
+ */
+describe('EntryProgress na carta', () => {
+  const widths = (slot: number, normal: number, compact: number) =>
+    vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const width =
+          this.firstElementChild?.getAttribute('aria-hidden') === 'true'
+            ? slot
+            : this.getAttribute('aria-hidden') === 'true'
+              ? this.textContent?.includes(' / ')
+                ? normal
+                : compact
+              : 0
+        return { width } as DOMRect
+      })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  // O que está à VISTA: os medidores são `aria-hidden` e ficam de fora.
+  const shown = (text: string) =>
+    screen.findByText(text, { ignore: '[aria-hidden="true"]' })
+
+  const big = entry({ progress: 1094, total: 1094 })
+
+  it('fica na forma normal quando ela cabe', async () => {
+    widths(80, 73, 54)
+    render(<EntryProgress entry={big} variant="card" />)
+
+    const value = await shown('1094 / 1094')
+    expect(value).not.toHaveAttribute('title')
+  })
+
+  it('compacta quando a normal não cabe, sem perder nenhum dígito', async () => {
+    // O caso que achou o defeito: carta no piso de 133px, ~57px de fenda.
+    widths(57, 73, 54)
+    render(<EntryProgress entry={big} variant="card" />)
+
+    const value = await shown('1094/1094')
+    expect(value).not.toHaveAttribute('title')
+    expect(
+      screen.queryByText('1094 / 1094', { ignore: '[aria-hidden="true"]' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('corta só por CSS quando nem a compacta cabe, e o valor inteiro vai no title', async () => {
+    widths(40, 73, 54)
+    render(<EntryProgress entry={big} variant="card" />)
+
+    // O texto no DOM continua inteiro — é o que o leitor de tela lê.
+    const value = await shown('1094/1094')
+    expect(value).toHaveAttribute('title', '1094 / 1094')
+  })
+
+  it('os botões mantêm o nome acessível em qualquer forma', async () => {
+    widths(40, 73, 54)
+    render(<EntryProgress entry={big} variant="card" />)
+    await shown('1094/1094')
+
+    expect(plus()).toBeDisabled()
+    expect(minus()).toBeEnabled()
+  })
+
+  it('sem medida, a forma é a normal', async () => {
+    // Todo zero, como o jsdom sem simulação: a forma que sempre existiu.
+    render(<EntryProgress entry={entry()} variant="card" />)
+
+    expect(await shown('3 / ?')).toBeInTheDocument()
   })
 })

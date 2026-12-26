@@ -547,8 +547,10 @@ critério é legibilidade a **12px dentro do selo de vidro** — não quantidade
   roda self-hosted, sem CDN
 - **A lista NÃO se escreve aqui.** Ela é `z.enum` no servidor e chega por
   `api-types.ts` (brief, 3.7). São **94 glifos** desde 31/08/2026, curados
-  medindo a 12px. Duplicá-la deste lado é o erro que o item 10 do handoff já
-  descreve
+  medindo a 12px. Duplicá-la deste lado faria duas contas da mesma lista, e a
+  daqui ficaria pra trás calada; `ICON_SET` é `Record<IconName, LucideIcon>`
+  com `IconName` derivado do enum, então o compilador já exige que o mapa cubra
+  exatamente o acervo do servidor (`components/media/icon-set.ts`)
 - **Sem ícone de marca.** O Lucide removeu os dele por trademark, então tipo
   definido pela plataforma ("vídeos do YouTube") usa o grupo de tela:
   `monitor-play`, `circle-play`, `video`, `list-video`, `play`
@@ -791,6 +793,56 @@ que a página está errada, conferir se o ambiente que a mede está vivo —
 `visibilityState` e `hasFocus()` ao lado de `naturalWidth`. É a irmã de
 "screenshot de página com imagem mente", um nível abaixo dela.
 
+> **A armadilha do `lazy` em aba não pintada vale só pra arte de OUTRA origem
+> desde 15/09/2026.** A da nossa origem passou a esperar o
+> `IntersectionObserver` e uma vaga na fila (seção abaixo), e é baixada por
+> `fetch` — então o sintoma "grade sem arte em aba de fundo" pode ter outra
+> causa ali. A régua de conferir o ambiente antes de consertar continua a mesma.
+
+## A arte da nossa origem espera vaga, e a troca de rota tem faixa — 15/09/2026
+
+O bug *"a URL troca e a tela não"*, relatado em 14/09 e reproduzido em 15/09
+contra uma cópia da biblioteca de 1.442 obras (design system, seção 5 e
+trigésima terceira leva). **A causa era de rede, e não do router:** o
+servidor fala HTTP/1.1, o navegador abre seis conexões por origem, e arte fria
+esperando cota do provedor segurava cada conexão 10–15s. Uma grade de cartas
+ocupava as seis, e o chunk da próxima rota — que o router espera antes de trocar
+a árvore — ficava na fila atrás delas por 9 a 30s.
+
+- **Arte da NOSSA origem passa por uma fila de quatro** (`lib/art-gate.ts`, com
+  spec). Quatro é o que sobra: duas conexões ficam sempre livres pro chunk e a
+  consulta da navegação. **O critério é a origem, não o tipo de arte** — hotlink
+  de busca vai pra CDN do provedor, que tem as seis dela, e segue no `<img>`
+  comum. `RemoteArt` continua sem saber se a arte é emprestada ou adquirida
+- **Baixada por `fetch` com `AbortController`, e desenhada como `blob:`.** Tirar
+  um `<img>` da tela **não cancela o download**: a primeira versão devolvia a
+  vaga ao desmontar e as imagens da tela anterior seguiam ocupando conexão —
+  medido, a espera voltou a 9,5s. O `blob:` é revogado ao desmontar
+- **Ela só pede vaga perto da tela** (`IntersectionObserver`, `200px`), senão as
+  linhas de overscan acima da dobra, que nascem primeiro no DOM, passariam na
+  frente das que a pessoa olha
+- **A fila chama o callback DENTRO de `request()` quando há vaga.** Por isso a
+  função de liberar é declarada antes e lida por arrow — a primeira versão a lia
+  cedo demais e derrubou o app inteiro no build de produção
+- **`RouteProgress` é a faixa de 2px no topo** (`components/chrome/`), ligada
+  uma vez no `__root` por `useRouterState` (`status === 'pending'`), com o
+  limiar de `useDelayedPending`. **Não é `pendingComponent` de rota**, porque o
+  `AppShell` mora dentro de cada rota e a sidebar sumiria junto. Pulsa em
+  `--motion-ambient` porque não há token pra varrer a largura
+- **Custo aceito:** com arte genuinamente lenta, uma grade fria enche de quatro
+  em quatro em vez de seis
+- **O jsdom não prova nada disto.** Os specs afirmam a fila, o abort e o limiar;
+  a prova de que a rota não trava é um proxy HTTP/1.1 que segura só as respostas
+  de arte, no `preview`, com o instrumento medindo a troca do CONTEÚDO e nunca a
+  da URL — que é o próprio sintoma
+- **A espera pelo chunk não aparece em `grep` de `src/`.** Nenhuma rota tem
+  `loader`, `beforeLoad`, `<Suspense>` nem `React.lazy`, e a primeira leitura
+  do bug concluiu daí que o router não tinha o que aguardar. A fronteira quem escreve
+  é o PLUGIN de build: `tanstackRouter({ target: 'react', autoCodeSplitting: true })`, em
+  `vite.config.ts`, faz de cada rota um chunk sob demanda, e o router só troca
+  a árvore depois de baixá-lo. *Ausência no `src/` não prova ausência no
+  bundle* — antes de concluir que algo não espera, conferir o que o build gera
+
 ## O menu de `⋯` é UM — `components/menu/action-menu.tsx`
 
 02/09/2026, apontado pelo dono. Havia **cinco menus escritos à mão e nenhum
@@ -840,9 +892,13 @@ nada a desenhar. A obra passou a carregar **`art`** — um endereço que o
 **servidor** monta —, e o ladrilho virou o que sempre foi por baixo: o chão de
 quem não tem vínculo com provedor nenhum.
 
-- **`RemoteArt` não mudou, e esse é o ponto.** Ele desenha o endereço que
-  receber; qual arte é emprestada (hotlink da CDN) e qual é adquirida (nossa
-  rota de cache) é decisão do servidor, e o componente nunca precisou saber
+- **`RemoteArt` não mudou quando o cache nasceu, e esse era o ponto.** Ele
+  desenha o endereço que receber; qual arte é emprestada (hotlink da CDN) e qual
+  é adquirida (nossa rota de cache) é decisão do servidor, e o componente nunca
+  precisou saber. **Ele mudou em 15/09/2026, e não por isso:** arte da nossa
+  ORIGEM passou a esperar vaga numa fila (ver "A arte da nossa origem espera
+  vaga"). O critério é a origem, que é fato do navegador — o componente continua
+  sem saber que existe cache
 - **O cliente não monta endereço de arte.** Ele chega pronto, como no resultado
   de busca — montá-lo aqui seria o `if (slug === 'tmdb')` que o brief recusa, e
   aqui seria pior: o cliente passaria a saber que existe cache
@@ -851,6 +907,12 @@ quem não tem vínculo com provedor nenhum.
 - **`Entry` em `domain/media.ts` ganhou o campo à mão**, que é a dívida já
   listada: o tipo é escrito à mão contra o brief 3.7, e trocá-lo pelo gerado é
   refactor próprio
+- **Quem atualizou pra `0.2.1` perdeu a arte guardada, e é esperado.** O
+  servidor passou a gravar o cache ao lado do banco (`a1cef8b` no `server/`);
+  antes ele caía relativo ao diretório do processo — no Docker, fora do volume
+  `/data`. Grade sem arte depois desse upgrade não é defeito daqui: linha de
+  `art_cache` sem arquivo se apaga na leitura (`art.store.ts`), e a arte volta
+  sob demanda ou por `Fill in missing artwork`
 
 ## A fileira de chips de `/library` se mede — `domain/chip-fit.ts`
 
@@ -878,6 +940,21 @@ tipos abriu, brief 3.10).
 
 O menu lista **todos** os tipos, não só os que transbordaram: conteúdo de menu
 que depende da largura da janela muda de assunto sem ninguém pedir.
+
+**Desde 11/09/2026 (construído em 14/11): tudo ou só o ativo** — decisão do
+dono, `collapsingChips`. Quando os tipos OFERECIDOS não cabem inteiros, a
+fileira recolhe pra `All` e o chip ativo, e escolher passa a ser só do menu. A
+versão de 01/09 mostrava "os primeiros que couberem", e com muitos tipos isso é
+um recorte arbitrário do vocabulário no lugar onde se lê o que está filtrado.
+Sem chave nem preferência: quem tem poucos tipos não vê diferença nenhuma.
+
+- **O limiar é UM número** — todas as larguras mais os gaps —, e nem as
+  larguras nem o espaço livre dependem do que se decide mostrar, nem do ATIVO.
+  Conferido no Chrome com 14 tipos, varrendo 1900→1800→1900px de pixel em
+  pixel: uma troca só, em 1891/1892, nos dois sentidos
+- **`fittingChips` continua existindo, e não é sobra:** é a conta de "quantos
+  cabem" que `/setup` vai usar na fileira de idiomas, onde recolher não serve —
+  idioma é seletor obrigatório, não filtro
 
 ## O menu de filtro abre SUB-VISTA no lugar — 07/09/2026
 
@@ -1245,7 +1322,9 @@ nenhum, com o próprio componente explicando por quê.
 - **A barra de progresso é exceção registrada.** A regra de 06/09 carrega o
   próprio teste — *o denominador é conhecido E o numerador anda de um em um?* —,
   e um download responde não a ele. Sem `Content-Length` a barra fica
-  **indeterminada** e o texto diz só quanto veio
+  **indeterminada** e o texto diz só quanto veio. **Desde 15/09/2026 ela não é a
+  única:** a faixa de carregando da rota (`RouteProgress`) é a segunda, e fica
+  fora do teste por não ter nem denominador nem numerador
 - **A seção não é condicional**, ao contrário de `Network`: no container ela
   responde a pergunta mostrando o comando. **O que some é o BOTÃO, não a seção**
 - **Sem selo na coluna.** Versão nova é `info`, o sino já anunciou, e um segundo
@@ -1289,7 +1368,9 @@ e o acompanhamento em `hooks/queries/logs/use-log-stream.ts`.
   milissegundo
 - **`Copy` usa `navigator.clipboard`, que exige contexto SEGURO.** Em
   `http://hermes.local` ele não existe, e a peça cai em *Couldn't copy*. Pendência
-  registrada no handoff, não esquecimento
+  em aberto, não esquecimento: falta decidir se o `Copy` some fora de contexto
+  seguro ou se ganha um fallback. O spec finge o `navigator.clipboard`, então
+  verde ali não prova o caso
 - **Conferir no navegador exige saber qual BUILD está na tela.** Duas conferências
   "falharam" com a página ainda rodando o bundle anterior, vindo do cache
 
@@ -1355,6 +1436,24 @@ Decisões do brief que a tela sente direto:
   versão esvaziou a célula de leitura e estava errada; e o defeito que ela
   escondia era pior — **duas peças computando a mesma pergunta com entradas
   diferentes**, o que fazia umas linhas ficarem em branco e outras duplicadas.
+- **A carta marca `completed` com um SELO — 14/11/2026, decisão do dono**
+  (`components/media/completed-badge.tsx`, com spec). Com contador, a carta não
+  dizia o status em lugar nenhum, e `24 / 24` era inferência. **Quem decide é o
+  STATUS, nunca o número**, e por isso a peça recebe o status e não a obra.
+  Carta cheia: canto superior esquerdo, numa fileira com a nota. Compacta:
+  embaixo do selo de tipo, porque o canto esquerdo é do `⋯`. **As linhas de
+  lista não ganham selo**, porque a coluna `Status` já diz. A primeira forma,
+  um ✓ no contador, foi mergeada (#44) e derrubada no mesmo dia: o mockup dela
+  mediu a geometria, não a aparência. Ele também achou um defeito anterior:
+  `1094 / 1094` no piso de 133px encolhia os botões `+`/`−` a 20px, porque eles
+  não eram `shrink-0`. **Corrigido em 07/12/2026, decisão do dono:** os botões da
+  carta não encolhem nunca, e quem cede é o número, que tem três formas —
+  normal (`1094 / 1094`, 11px), compacta só quando a normal não cabe
+  (`1094/1094`, 10px) e, como último recurso, cortada com o valor inteiro no
+  `title`. A troca se MEDE: dois medidores invisíveis em `absolute` dão a
+  largura natural de cada forma, a fenda `flex-1 min-w-0` dá o espaço, e como
+  nenhuma das três medidas depende da forma à vista a decisão não oscila
+  (`domain/counter-fit.ts`, com spec; `CardCounter` em `entry-progress.tsx`)
 - **`asks_total` não existe mais** (`0045`). Ele dizia se a folha de criar obra
   pergunta o total, e a resposta já estava no modelo: o campo é OPCIONAL e em
   branco produz o mesmo `null`. `initialTotal` tem dois casos, não três. A peça
@@ -1524,6 +1623,19 @@ então não há convenção nova a lembrar e um arquivo não tem como cair no pr
 errado. `.test.ts` continua reservado pro e2e que sobe a app, como no `server/`.
 `pre-push` do lefthook roda a suíte inteira.
 
+**E o `pre-push` é, na prática, a única rede de lint e teste deste repo.** O
+`.github/workflows/check.yml` está ativo e passa verde quando disparado à mão,
+mas **nunca disparou sozinho**: todas as execuções da história do repo são
+`workflow_dispatch`. A causa não foi achada, e o que já se descartou não precisa
+ser investigado de novo — o Actions está habilitado com `allowed_actions: all`
+(conferido em 07/12/2026 com a conta dona do repo), o arquivo está em `main`,
+em `dev` e na branch de cada PR, o workflow está `active`, o bloco `on:` é
+idêntico ao do `build.yml` do servidor (que dispara), e o repo não é fork. Os
+dois workflows têm `paths-ignore: ['**.md']`, então PR só de documentação não
+dispara nenhum dos dois e não serve de teste. O que segue valendo é o CI do
+servidor, que a cada PR e push de lá compila e typecheca o `dev`/`main` deste
+repo por checkout cruzado — mas não roda lint nem teste daqui.
+
 **O domínio continua sem plugins**, e é por isso que são dois projetos e não uma
 config: `domain/` é puro por regra (o `biome.json` bloqueia React, Router, Query
 e o `httpClient` lá dentro), e carregar o plugin do React mais um DOM inteiro pra
@@ -1641,14 +1753,25 @@ Adaptador de biblioteca (`fit-compactor.ts`, `resize-constraint.ts`) não tem
 teste: o que dava pra afirmar sobre eles só se prova mexendo no navegador, e foi
 assim que os bugs de verdade apareceram.
 
+A janela das grades virtualizadas tem a mesma divisão: a conta da fatia é
+`domain/grid-window.ts`, com spec, e quem mede o DOM é `hooks/use-grid-window.ts`,
+sem teste, usado pelos quatro modos de `/library`, os três de `/piles`, a
+grade de `/piles/:id` e os widgets da Home. **O `ResizeObserver` dele MEDE, não só
+recalcula** — foi o conserto da `0.2.2` (`16b6144`). A medição depende de
+`count` desde `a5b8e65`, que a tirou de todo render, e o observador chamava só
+`recompute`, que usa as métricas guardadas: a grade ficava presa nas colunas da
+largura em que montou, e o Electron maximizado deixava a tela vazia abaixo da
+dobra. O comentário ao lado dizia que o observador cobria a largura, e não
+cobria. Só se confere no navegador, alargando a janela com a grade montada.
+
 **Do lado do componente a dívida é quase tudo**: são 93 arquivos em
 `components/`, e **nove** têm spec — `edit-entry-sheet` e `choice-picker`, mais
 `entry-progress`, `search-scope`, `preferences-section`, `pile-picker`,
 `library-menu`, `type-providers-field` e `time-box`, que entraram em 10/09/2026 —
 os cinco primeiros esgotaram a ordem de risco do item 27, e os dois últimos
 nasceram junto das peças, que é a regra daqui pra frente. A regra
-acima vale daqui pra frente; **cobrir o que já existe é item próprio do
-handoff**, e não se faz em varredura — o critério é o mesmo, e componente que só
+acima vale daqui pra frente; **cobrir o que já existe é trabalho próprio**, e
+não se faz em varredura — o critério é o mesmo, e componente que só
 compõe continua fora.
 
 **Há um terceiro `.spec.tsx` que não é de componente, e ele é o modelo de um

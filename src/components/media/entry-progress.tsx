@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { type CounterForm, counterForm } from '@/domain/counter-fit'
 import type { Entry } from '@/domain/media'
 import { showsCounter } from '@/domain/shows-counter'
 import { useAddProgress } from '@/hooks/mutations/entries/use-add-progress'
@@ -151,8 +153,14 @@ const EMPTY: Record<ProgressVariant, string> = {
   'row-dense': 'block h-11 w-44 shrink-0 sm:h-7 sm:w-36',
 }
 
+/**
+ * `shrink-0` desde 07/12/2026: na carta mais estreita `1094 / 1094` não cabia
+ * entre os dois, e o flex os espremia a ~20px. **Alvo não encolhe pra conteúdo
+ * caber** — quem cede é o número (`CardCounter`, abaixo). Só a carta usa esta
+ * classe, então as linhas não mudam.
+ */
 const PEQUENO =
-  'flex h-7 w-7 items-center justify-center rounded-sm text-muted transition-colors duration-[var(--motion-micro)] ease-chrome hover:bg-raised hover:text-ink disabled:pointer-events-none disabled:opacity-[var(--opacity-disabled)]'
+  'flex h-7 w-7 shrink-0 items-center justify-center rounded-sm text-muted transition-colors duration-[var(--motion-micro)] ease-chrome hover:bg-raised hover:text-ink disabled:pointer-events-none disabled:opacity-[var(--opacity-disabled)]'
 
 /**
  * O alvo da lista COMPACTA — 10/09/2026, decisão do dono, e é o resto que a #8
@@ -226,10 +234,7 @@ export function EntryProgress({
 
   const glyph = variant === 'row' ? 16 : 14
 
-  const counter =
-    variant === 'card'
-      ? 'flex-1 whitespace-nowrap text-center font-mono text-[11px] text-muted tabular-nums'
-      : 'min-w-20 whitespace-nowrap text-center font-mono text-xs tabular-nums'
+  const total = entry.total ?? appCopy.progress.unknownTotal
 
   return (
     <div
@@ -244,9 +249,13 @@ export function EntryProgress({
       >
         <Glyph sign="minus" size={glyph} />
       </button>
-      <p className={counter}>
-        {entry.progress} / {entry.total ?? appCopy.progress.unknownTotal}
-      </p>
+      {variant === 'card' ? (
+        <CardCounter progress={entry.progress} total={total} />
+      ) : (
+        <p className="min-w-20 whitespace-nowrap text-center font-mono text-xs tabular-nums">
+          {entry.progress} / {total}
+        </p>
+      )}
       <button
         type="button"
         aria-label={appCopy.progress.increase}
@@ -256,6 +265,107 @@ export function EntryProgress({
       >
         <Glyph sign="plus" size={glyph} />
       </button>
+    </div>
+  )
+}
+
+/**
+ * O número da CARTA, que escolhe entre três formas MEDINDO (07/12/2026,
+ * decisão do dono; a regra pura e o porquê estão em `domain/counter-fit.ts`).
+ *
+ * ── Como mede sem oscilar ───────────────────────────────────────────────────
+ * Dois medidores invisíveis — a forma normal e a compacta — moram dentro da
+ * fenda, em `absolute`, então não ocupam lugar no fluxo e a largura deles é a
+ * natural do texto, seja qual for a forma que está à vista. A fenda é
+ * `flex-1 min-w-0`: a largura dela é o que sobra entre os botões, e também não
+ * depende do conteúdo. Nenhuma das três medidas muda com a decisão, então
+ * decidir de novo dá a mesma resposta — medir a forma VISÍVEL faria a compacta
+ * caber, voltar à normal, deixar de caber, e assim por diante.
+ *
+ * `useLayoutEffect` mede antes da pintura, e o número novo de um `+` já chega
+ * na forma certa. `ResizeObserver` na fenda acompanha a carta mudando de
+ * largura — janela, sidebar, resize de widget —, e nos medidores acompanha a
+ * fonte carregando.
+ *
+ * ── O que o leitor de tela ouve ─────────────────────────────────────────────
+ * Os medidores são `aria-hidden`. A forma compacta tira só os espaços em volta
+ * da barra, e a cortada corta por CSS: o texto no DOM continua inteiro, e o
+ * `title` o devolve a quem usa o ponteiro.
+ */
+const FORM: Record<CounterForm, string> = {
+  normal: 'whitespace-nowrap text-[11px]',
+  compact: 'whitespace-nowrap text-[10px]',
+  // `truncate` já é `overflow-hidden text-ellipsis whitespace-nowrap`.
+  clipped: 'truncate text-[10px]',
+}
+
+function CardCounter({
+  progress,
+  total,
+}: {
+  progress: number
+  total: number | string
+}) {
+  const slotRef = useRef<HTMLDivElement>(null)
+  const normalRef = useRef<HTMLSpanElement>(null)
+  const compactRef = useRef<HTMLSpanElement>(null)
+  const [form, setForm] = useState<CounterForm>('normal')
+
+  const full = `${progress} / ${total}`
+  const short = `${progress}/${total}`
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: o texto muda a largura dos medidores, ver acima
+  useLayoutEffect(() => {
+    const slot = slotRef.current
+    const normal = normalRef.current
+    const compact = compactRef.current
+    if (!slot || !normal || !compact) {
+      return
+    }
+
+    const measure = () => {
+      setForm(
+        counterForm({
+          normal: normal.getBoundingClientRect().width,
+          compact: compact.getBoundingClientRect().width,
+          available: slot.getBoundingClientRect().width,
+        }),
+      )
+    }
+
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(slot)
+    observer.observe(normal)
+    observer.observe(compact)
+    return () => observer.disconnect()
+  }, [full, short])
+
+  const measurer =
+    'pointer-events-none invisible absolute top-0 left-0 whitespace-nowrap font-mono tabular-nums'
+
+  return (
+    <div ref={slotRef} className="relative min-w-0 flex-1 overflow-hidden">
+      <span
+        ref={normalRef}
+        aria-hidden="true"
+        className={`${measurer} text-[11px]`}
+      >
+        {full}
+      </span>
+      <span
+        ref={compactRef}
+        aria-hidden="true"
+        className={`${measurer} text-[10px]`}
+      >
+        {short}
+      </span>
+      <p
+        className={`text-center font-mono text-muted tabular-nums ${FORM[form]}`}
+        title={form === 'clipped' ? full : undefined}
+      >
+        {form === 'normal' ? full : short}
+      </p>
     </div>
   )
 }

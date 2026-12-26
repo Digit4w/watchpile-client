@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { CompletedBadge } from '@/components/media/completed-badge'
 import { EntryArt } from '@/components/media/entry-art'
 import { EntryCard } from '@/components/media/entry-card'
 import { EntryMenu } from '@/components/media/entry-menu'
@@ -117,12 +118,24 @@ export function LibraryCompactGrid({ entries }: { entries: Entry[] }) {
 
             <EntryMenu entry={entry} variant="corner" />
 
-            <span
-              className="absolute top-1.5 right-1.5 z-10 flex items-center justify-center rounded-sm bg-glass p-1 text-ink backdrop-blur-md"
-              title={typeName(entry.mediaType)}
-            >
-              <MediaTypeIcon type={entry.mediaType} size={11} labelled />
-            </span>
+            {/**
+             * **O canto superior direito é uma COLUNA de selos**: o tipo, e o
+             * de `completed` embaixo dele (14/11/2026, decisão do dono). Na
+             * carta cheia o `completed` fica à esquerda, ao lado da nota; aqui
+             * o canto esquerdo é do `⋯` — no mouse ele só aparece no hover, no
+             * toque fica sempre —, e um selo ali ou sumiria no hover ou teria
+             * que mudar de lugar por apontador. Embaixo do tipo ele não divide
+             * canto com ninguém, e não precisa sumir nem andar.
+             */}
+            <div className="absolute top-1.5 right-1.5 z-10 flex flex-col items-center gap-1">
+              <span
+                className="flex items-center justify-center rounded-sm bg-glass p-1 text-ink backdrop-blur-md"
+                title={typeName(entry.mediaType)}
+              >
+                <MediaTypeIcon type={entry.mediaType} size={11} labelled />
+              </span>
+              <CompletedBadge status={entry.status} />
+            </div>
 
             {/* `pointer-events-none`: a faixa é `z-10`, acima do link, e é só
              * texto — sem isto o clique sobre o nome morreria nela. */}
