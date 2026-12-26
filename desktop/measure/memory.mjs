@@ -7,8 +7,10 @@ import { createInterface } from 'node:readline'
  *
  * - macOS: `phys_footprint`, o do Monitor de Atividade. Já inclui a GPU, porque
  *   a memória é a mesma
- * - Windows: conjunto de trabalho PRIVADO, o do Gerenciador de Tarefas. A GPU é
- *   contada à parte, e sai numa coluna própria
+ * - Windows: conjunto de trabalho PRIVADO, o do Gerenciador de Tarefas. Ao lado
+ *   sai a memória RESERVADA, porque o Windows tira página parada do conjunto de
+ *   trabalho e o primeiro número cai sozinho sem o app ter devolvido nada. A GPU
+ *   é contada à parte
  *
  * Somar `rss` contaria página compartilhada uma vez por processo, o que castiga
  * o Electron por um defeito da régua.
@@ -51,7 +53,7 @@ function macSampler(root) {
           // O processo terminou entre a lista e a leitura.
         }
       }
-      return { ram: Math.round(ram / 1048576), gpu: 0 }
+      return { ram: Math.round(ram / 1048576) }
     },
   }
 }
@@ -60,7 +62,7 @@ function macSampler(root) {
 const LOOP = `
 $ErrorActionPreference = 'SilentlyContinue'
 while ($true) {
-  $p = Get-CimInstance Win32_PerfRawData_PerfProc_Process | ForEach-Object { "$($_.IDProcess),$($_.CreatingProcessID),$($_.WorkingSetPrivate)" }
+  $p = Get-CimInstance Win32_PerfRawData_PerfProc_Process | ForEach-Object { "$($_.IDProcess),$($_.CreatingProcessID),$($_.WorkingSetPrivate),$($_.PrivateBytes)" }
   $g = (Get-Counter '\\GPU Process Memory(*)\\Total Committed').CounterSamples | ForEach-Object { "$($_.InstanceName)=$([long]$_.CookedValue)" }
   [Console]::Out.WriteLine(($p -join ';') + '|' + ($g -join ';'))
   Start-Sleep -Milliseconds 300
@@ -88,6 +90,7 @@ function windowsSampler(root) {
         Math.round(values.reduce((a, b) => a + b, 0) / 1048576)
       return {
         ram: sum(rows.filter(([pid]) => tree.has(pid)).map((row) => row[2])),
+        commit: sum(rows.filter(([pid]) => tree.has(pid)).map((row) => row[3])),
         gpu: sum(
           gpus
             .split(';')

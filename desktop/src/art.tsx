@@ -10,6 +10,9 @@ import { color } from './theme'
  * já pintou e não oferece como soltar — 2,8 GB no fim da rolagem. Por bytes a
  * imagem é do elemento, e desmontar a carta a solta — 272 MB.
  */
+/** Capas na tela agora — a prova, na medição, de que elas carregaram. */
+export const shown = { count: 0 }
+
 const LANES = 4
 let active = 0
 const waiting: (() => void)[] = []
@@ -73,9 +76,14 @@ export function Art({
   }, [src])
 
   useLayoutEffect(() => {
-    if (ready && bytes.current) {
-      image.current?.setImage(bytes.current)
-      bytes.current = null
+    if (!ready || !bytes.current) {
+      return
+    }
+    image.current?.setImage(bytes.current)
+    bytes.current = null
+    shown.count += 1
+    return () => {
+      shown.count -= 1
     }
   }, [ready])
 

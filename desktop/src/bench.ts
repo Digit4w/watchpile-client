@@ -1,3 +1,5 @@
+import { shown } from './art'
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
@@ -12,5 +14,6 @@ export async function runBench() {
     globalThis.benchScroll?.(step / 60)
     await wait(250)
   }
-  console.log('BENCH end')
+  await wait(1000)
+  console.log(`BENCH end, ${shown.count} covers on screen`)
 }

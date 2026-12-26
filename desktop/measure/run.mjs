@@ -53,11 +53,11 @@ async function measure(name, child, scroll) {
     const done = scroll.start().then(() => {
       scrolling = false
     })
-    const peak = { ram: 0, gpu: 0 }
+    const peak = {}
     while (scrolling) {
-      const now = await memory.read()
-      peak.ram = Math.max(peak.ram, now.ram)
-      peak.gpu = Math.max(peak.gpu, now.gpu)
+      for (const [key, value] of Object.entries(await memory.read())) {
+        peak[key] = Math.max(peak[key] ?? 0, value)
+      }
       await wait(200)
     }
     await done
@@ -78,10 +78,12 @@ async function measure(name, child, scroll) {
       child.kill()
     }
   }
-  const show = ({ ram, gpu }) => (gpu ? `${ram} + ${gpu} GPU` : `${ram}`)
-  console.log(
-    `${name.padEnd(10)} library ${show(results.library)} | peak ${show(results.peak)} | 15s later ${show(results.after15s)} (MB)`,
-  )
+  const show = ({ ram, commit, gpu }) =>
+    commit === undefined ? `${ram}` : `${ram} (reserved ${commit}, GPU ${gpu})`
+  console.log(`\n${name}, in MB. ${scroll.proof()}`)
+  console.log(`  library    ${show(results.library)}`)
+  console.log(`  peak       ${show(results.peak)}`)
+  console.log(`  15s later  ${show(results.after15s)}`)
 }
 
 function gpuix() {
@@ -109,6 +111,7 @@ function gpuix() {
   return measure('GPUIX', child, {
     ready: () => seen('BENCH scroll'),
     start: () => seen('BENCH end'),
+    proof: () => /BENCH end, (.*)/.exec(output)?.[1] ?? '',
   })
 }
 
@@ -118,6 +121,7 @@ async function electron() {
     [
       `--remote-debugging-port=${PORT}`,
       `--user-data-dir=${join(folder, 'profile')}`,
+      ...(process.env.ELECTRON_ARGS?.split(' ') ?? []),
     ],
     { env, stdio: 'ignore' },
   )
@@ -161,6 +165,7 @@ async function electron() {
     value: readFileSync(join(folder, 'cookie'), 'utf8'),
   })
   await send('Page.navigate', { url: `${origin}/library` })
+  let proof = ''
   await measure('Electron', child, {
     ready: async () => {
       await wait(8000)
@@ -181,7 +186,12 @@ async function electron() {
         )
         await wait(250)
       }
+      await wait(1000)
+      proof = await evaluate(
+        "[...document.images].filter((i) => i.naturalWidth > 0).length + ' covers on screen, scale ' + devicePixelRatio + ', ' + innerWidth + 'x' + innerHeight",
+      )
     },
+    proof: () => proof,
   })
   socket.close()
 }
