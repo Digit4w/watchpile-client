@@ -1,0 +1,59 @@
+name: desktop spike
+
+# Só para a branch do piloto em GPUIX. Mede no Windows e monta o pacote para
+# medir num PC de verdade. Não publica nada, e morre com a branch.
+on:
+  push:
+    branches: ['spike/gpuix-**']
+
+jobs:
+  windows:
+    name: measure on windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: build the pilot
+        run: |
+          bun install --frozen-lockfile
+          cd desktop
+          bun install --frozen-lockfile
+          node build.mjs
+
+      - name: pack
+        run: |
+          New-Item -ItemType Directory pack/desktop | Out-Null
+          Copy-Item (Get-Command node).Source pack/node.exe
+          Copy-Item desktop/dist, desktop/measure -Destination pack/desktop -Recurse
+          New-Item -ItemType Directory pack/desktop/node_modules | Out-Null
+          Copy-Item desktop/node_modules/@gpuix -Destination pack/desktop/node_modules -Recurse
+          Copy-Item desktop/measure/measure.cmd pack/measure.cmd
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: watchpile-gpuix-windows
+          path: pack
+          retention-days: 14
+
+      - name: install the published Electron app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.2.3 --repo Digit4w/watchpile-server --pattern '*.exe'
+          Start-Process -Wait (Get-Item *.exe).FullName -ArgumentList '/S'
+          Get-ChildItem "$env:LOCALAPPDATA/Programs" | Select-Object Name
+
+      # O runner não tem placa de vídeo: o desenho é por software e o número não
+      # vale como o de um PC. O que este passo prova é que o roteiro funciona.
+      - name: measure
+        run: ./pack/node.exe ./pack/desktop/measure/run.mjs

@@ -36,6 +36,10 @@
   },
   "overrides": [
     {
+      "includes": ["desktop/**"],
+      "linter": { "rules": { "a11y": "off" } }
+    },
+    {
       "includes": ["src/domain/**"],
       "linter": {
         "rules": {

@@ -1,0 +1,16 @@
+{
+  "name": "watchpile-desktop-spike",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node --expose-gc dist/main.mjs"
+  },
+  "dependencies": {
+    "@gpuix/native": "0.11.0",
+    "@gpuix/react": "0.11.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.2"
+  }
+}
