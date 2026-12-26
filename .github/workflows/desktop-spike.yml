@@ -1,16 +1,16 @@
 name: desktop spike
 
-# Só para a branch do piloto em GPUIX. Mede no Windows e monta o pacote para
-# medir num PC de verdade. Não publica nada, e morre com a branch.
+# Só para as branches dos pilotos de desktop. Mede no Windows e monta o pacote
+# para medir num PC de verdade. Não publica nada, e morre com a branch.
 on:
   push:
-    branches: ['spike/gpuix-**']
+    branches: ['spike/gpui**']
 
 jobs:
   windows:
     name: measure on windows
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     permissions:
       contents: read
     defaults:
@@ -18,31 +18,32 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
 
       - name: build the pilot
+        working-directory: native
         run: |
-          bun install --frozen-lockfile
-          cd desktop
-          bun install --frozen-lockfile
-          node build.mjs
+          rustup update stable --no-self-update
+          cargo test --release --locked
+          cargo build --release --locked
 
       - name: pack
         run: |
           New-Item -ItemType Directory pack/desktop | Out-Null
           Copy-Item (Get-Command node).Source pack/node.exe
-          Copy-Item desktop/dist, desktop/measure -Destination pack/desktop -Recurse
-          # Inteira, menos o empacotador: o GPUIX tem dependências próprias.
-          Copy-Item desktop/node_modules -Destination pack/desktop -Recurse
-          Remove-Item pack/desktop/node_modules/esbuild, pack/desktop/node_modules/@esbuild, pack/desktop/node_modules/.bin -Recurse -Force -ErrorAction SilentlyContinue
+          Copy-Item native/target/release/watchpile-desktop.exe pack/desktop
+          Copy-Item desktop/measure -Destination pack/desktop -Recurse
           Copy-Item desktop/measure/measure.cmd pack/measure.cmd
+          (Get-Item pack/desktop/watchpile-desktop.exe).Length
 
       - uses: actions/upload-artifact@v4
         with:
-          name: watchpile-gpuix-windows
+          name: watchpile-gpui-windows
           path: pack
           retention-days: 14
 
@@ -52,7 +53,6 @@ jobs:
         run: |
           gh release download v0.2.3 --repo Digit4w/watchpile-server --pattern '*.exe'
           Start-Process -Wait (Get-Item *.exe).FullName -ArgumentList '/S'
-          Get-ChildItem "$env:LOCALAPPDATA/Programs" | Select-Object Name
 
       # A cópia publicada, para medir num PC sem mexer no app instalado nele.
       - name: pack the published Electron app
@@ -64,13 +64,9 @@ jobs:
           path: electron-pack
           retention-days: 5
 
-      # O runner não tem placa de vídeo: o desenho é por software e o número não
-      # vale como o de um PC. O que este passo prova é que o roteiro funciona.
+      # O runner não tem placa de vídeo: o número não vale como o de um PC. O que
+      # este passo prova é que o roteiro funciona.
       - name: measure
-        run: ./pack/node.exe ./pack/desktop/measure/run.mjs
-
-      - name: measure with small covers
         env:
-          MEASURE_COVER: 150x212
-          MEASURE_ONLY: electron
+          MEASURE_ONLY: gpui
         run: ./pack/node.exe ./pack/desktop/measure/run.mjs

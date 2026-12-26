@@ -2,11 +2,12 @@ import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { sampler } from './memory.mjs'
 
 /**
- * Mede o piloto em GPUIX contra o Watchpile em Electron INSTALADO, com a mesma
- * biblioteca inventada, a mesma janela e a mesma rolagem.
+ * Mede os pilotos em GPUI e em GPUIX contra o Watchpile em Electron INSTALADO,
+ * com a mesma biblioteca inventada, a mesma janela e a mesma rolagem.
  *
  *   node measure/run.mjs [caminho do executável do Watchpile]
  *
@@ -33,6 +34,14 @@ const appDir =
     ? join(dirname(executable), '../Resources/app')
     : join(dirname(executable), 'resources/app')
 const pilot = join(import.meta.dirname, '../dist/main.mjs')
+const native =
+  process.env.MEASURE_NATIVE ??
+  join(
+    import.meta.dirname,
+    process.platform === 'win32'
+      ? '../watchpile-desktop.exe'
+      : '../watchpile-desktop',
+  )
 
 const folder = mkdtempSync(join(tmpdir(), 'watchpile-measure-'))
 const env = {
@@ -44,8 +53,8 @@ const env = {
 }
 
 /** Peak durante a rolagem, e o que sobra depois dela. */
-async function measure(name, child, scroll) {
-  const memory = sampler(child.pid)
+async function measure(name, child, scroll, server) {
+  const memory = sampler(child.pid, server?.pid)
   const results = {}
   try {
     results.library = await scroll.ready().then(() => memory.read())
@@ -78,24 +87,26 @@ async function measure(name, child, scroll) {
       child.kill()
     }
   }
-  const show = ({ ram, commit, gpu }) =>
-    commit === undefined ? `${ram}` : `${ram} (reserved ${commit}, GPU ${gpu})`
+  const show = ({ ram, commit, gpu, server: apart }) =>
+    (commit === undefined
+      ? `${ram}`
+      : `${ram} (reserved ${commit}, GPU ${gpu})`) +
+    (apart === undefined ? '' : `, server ${apart} apart`)
   console.log(`\n${name}, in MB. ${scroll.proof()}`)
   console.log(`  library    ${show(results.library)}`)
   console.log(`  peak       ${show(results.peak)}`)
   console.log(`  15s later  ${show(results.after15s)}`)
 }
 
-function gpuix() {
-  const child = spawn(process.execPath, ['--expose-gc', pilot], {
-    env: {
-      ...env,
-      BENCH: '1',
-      WATCHPILE_SERVER_ENTRY: join(appDir, 'dist-electron/src/index.js'),
-      WATCHPILE_COOKIE: `watchpile_session=${readFileSync(join(folder, 'cookie'), 'utf8')}`,
-    },
-    stdio: ['ignore', 'pipe', 'inherit'],
-  })
+const serverEntry = join(appDir, 'dist-electron/src/index.js')
+const pilotEnv = () => ({
+  ...env,
+  BENCH: '1',
+  WATCHPILE_COOKIE: `watchpile_session=${readFileSync(join(folder, 'cookie'), 'utf8')}`,
+})
+
+/** Os dois pilotos dizem no stdout quando a rolagem começa e termina. */
+function bench(name, child, server) {
   let output = ''
   child.stdout.on('data', (data) => {
     output += data
@@ -108,11 +119,58 @@ function gpuix() {
       await wait(50)
     }
   }
-  return measure('GPUIX', child, {
+  const script = {
     ready: () => seen('BENCH scroll'),
     start: () => seen('BENCH end'),
     proof: () => /BENCH end, (.*)/.exec(output)?.[1] ?? '',
+  }
+  return measure(name, child, script, server)
+}
+
+function gpuix() {
+  const child = spawn(process.execPath, ['--expose-gc', pilot], {
+    env: { ...pilotEnv(), WATCHPILE_SERVER_ENTRY: serverEntry },
+    stdio: ['ignore', 'pipe', 'inherit'],
   })
+  return bench('GPUIX', child)
+}
+
+/**
+ * O piloto em Rust. O servidor dele ainda é o de Node e roda FORA do processo,
+ * então sai contado à parte: somar daria o app de hoje com a janela trocada, e
+ * o app final fica entre os dois números.
+ */
+async function gpui(name, extra) {
+  const boot = `import(${JSON.stringify(pathToFileURL(serverEntry).href)})
+    .then((m) => m.startServer()).then(({ port }) => console.log('PORT ' + port))`
+  const server = spawn(process.execPath, ['-e', boot], {
+    env: { ...env, PORT: '0' },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  })
+  try {
+    const port = await new Promise((resolve, reject) => {
+      let output = ''
+      server.stdout.on('data', (data) => {
+        output += data
+        const found = /PORT (\d+)/.exec(output)
+        if (found) {
+          resolve(found[1])
+        }
+      })
+      server.on('exit', () => reject(new Error('The server did not start')))
+    })
+    const child = spawn(native, [], {
+      env: {
+        ...pilotEnv(),
+        ...extra,
+        WATCHPILE_URL: `http://localhost:${port}`,
+      },
+      stdio: ['ignore', 'pipe', 'inherit'],
+    })
+    await bench(name, child, server)
+  } finally {
+    server.kill()
+  }
 }
 
 async function electron() {
@@ -205,14 +263,22 @@ try {
     [join(import.meta.dirname, 'library.mjs'), appDir, folder],
     { stdio: ['ignore', 'ignore', 'inherit'] },
   )
-  // `MEASURE_ONLY=electron` (ou `gpuix`) mede um app só.
-  const only = process.env.MEASURE_ONLY
-  if (only !== 'electron') {
-    await gpuix()
-    await wait(2000)
+  // `MEASURE_ONLY=electron` (ou `gpuix`, `gpui`) mede um app só. `gpui-full` é
+  // o piloto em Rust sem reduzir a capa, para saber quanto do ganho vem disso.
+  const only = process.env.MEASURE_ONLY?.split(',')
+  const runs = {
+    gpui: () => gpui('GPUI', {}),
+    'gpui-full': () =>
+      gpui('GPUI, covers not reduced', { COVER_FULL_SIZE: '1' }),
+    // O pacote do piloto em Rust não leva o de GPUIX junto.
+    ...(existsSync(pilot) && { gpuix }),
+    electron,
   }
-  if (only !== 'gpuix') {
-    await electron()
+  for (const [key, run] of Object.entries(runs)) {
+    if (!only || only.includes(key)) {
+      await run()
+      await wait(2000)
+    }
   }
 } finally {
   await wait(1500)

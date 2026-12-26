@@ -29,7 +29,8 @@ function treeOf(root, parents) {
   return members
 }
 
-function macSampler(root) {
+/** `server`: um processo de fora do app, contado à parte (o piloto em Rust). */
+function macSampler(root, server) {
   return {
     stop: () => undefined,
     async read() {
@@ -38,22 +39,28 @@ function macSampler(root) {
         .trim()
         .split('\n')
         .map((line) => line.trim().split(/\s+/).map(Number))
-      let ram = 0
-      for (const pid of treeOf(root, parents)) {
-        try {
-          const out = execFileSync(
-            'footprint',
-            ['-p', String(pid), '-f', 'bytes'],
-            {
-              stdio: ['ignore', 'pipe', 'ignore'],
-            },
-          ).toString()
-          ram += Number(/phys_footprint: (\d+)/.exec(out)?.[1] ?? 0)
-        } catch {
-          // O processo terminou entre a lista e a leitura.
+      const footprint = (from) => {
+        let ram = 0
+        for (const pid of treeOf(from, parents)) {
+          try {
+            const out = execFileSync(
+              'footprint',
+              ['-p', String(pid), '-f', 'bytes'],
+              {
+                stdio: ['ignore', 'pipe', 'ignore'],
+              },
+            ).toString()
+            ram += Number(/phys_footprint: (\d+)/.exec(out)?.[1] ?? 0)
+          } catch {
+            // O processo terminou entre a lista e a leitura.
+          }
         }
+        return Math.round(ram / 1048576)
       }
-      return { ram: Math.round(ram / 1048576) }
+      return {
+        ram: footprint(root),
+        ...(server && { server: footprint(server) }),
+      }
     },
   }
 }
@@ -68,7 +75,7 @@ while ($true) {
   Start-Sleep -Milliseconds 300
 }`
 
-function windowsSampler(root) {
+function windowsSampler(root, server) {
   const shell = spawn('powershell', ['-NoProfile', '-Command', LOOP], {
     stdio: ['ignore', 'pipe', 'ignore'],
   })
@@ -86,9 +93,15 @@ function windowsSampler(root) {
       const [processes, gpus] = latest.split('|')
       const rows = processes.split(';').map((row) => row.split(',').map(Number))
       const tree = treeOf(root, rows)
+      const apart = server ? treeOf(server, rows) : null
       const sum = (values) =>
         Math.round(values.reduce((a, b) => a + b, 0) / 1048576)
       return {
+        ...(apart && {
+          server: sum(
+            rows.filter(([pid]) => apart.has(pid)).map((row) => row[2]),
+          ),
+        }),
         ram: sum(rows.filter(([pid]) => tree.has(pid)).map((row) => row[2])),
         commit: sum(rows.filter(([pid]) => tree.has(pid)).map((row) => row[3])),
         gpu: sum(
@@ -102,12 +115,12 @@ function windowsSampler(root) {
   }
 }
 
-export function sampler(root) {
+export function sampler(root, server) {
   if (process.platform === 'win32') {
-    return windowsSampler(root)
+    return windowsSampler(root, server)
   }
   if (process.platform === 'darwin') {
-    return macSampler(root)
+    return macSampler(root, server)
   }
   throw new Error(`No memory reader for ${process.platform}`)
 }
