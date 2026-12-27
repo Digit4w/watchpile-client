@@ -12,6 +12,12 @@ name: check
 #
 # Este workflow é o mínimo: lint, testes, build. Sem matriz e sem artefato — o
 # empacotamento é do servidor, que é quem monta o artefato combinado.
+#
+# Até 26/12/2026 ele só rodava disparado à mão. O repositório foi recriado em
+# 08/09/2026 e este arquivo chegou no commit inicial; o GitHub o listava como
+# ativo, mas nenhum PR ou push o acionava. O `build.yml` do servidor passou pelo
+# mesmo e destravou no primeiro PR que o editou. Se o repositório for recriado
+# de novo, edite este arquivo num PR e confira que o check apareceu.
 on:
   pull_request:
     branches: [dev, main]

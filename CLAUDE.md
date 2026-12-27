@@ -1623,18 +1623,16 @@ então não há convenção nova a lembrar e um arquivo não tem como cair no pr
 errado. `.test.ts` continua reservado pro e2e que sobe a app, como no `server/`.
 `pre-push` do lefthook roda a suíte inteira.
 
-**E o `pre-push` é, na prática, a única rede de lint e teste deste repo.** O
-`.github/workflows/check.yml` está ativo e passa verde quando disparado à mão,
-mas **nunca disparou sozinho**: todas as execuções da história do repo são
-`workflow_dispatch`. A causa não foi achada, e o que já se descartou não precisa
-ser investigado de novo — o Actions está habilitado com `allowed_actions: all`
-(conferido em 07/12/2026 com a conta dona do repo), o arquivo está em `main`,
-em `dev` e na branch de cada PR, o workflow está `active`, o bloco `on:` é
-idêntico ao do `build.yml` do servidor (que dispara), e o repo não é fork. Os
-dois workflows têm `paths-ignore: ['**.md']`, então PR só de documentação não
-dispara nenhum dos dois e não serve de teste. O que segue valendo é o CI do
-servidor, que a cada PR e push de lá compila e typecheca o `dev`/`main` deste
-repo por checkout cruzado — mas não roda lint nem teste daqui.
+**O `check.yml` roda lint, teste e build em todo PR e push de `dev` e `main`
+desde 26/12/2026.** Antes disso ele só rodava disparado à mão: o repositório foi
+recriado em 08/09/2026, o arquivo chegou no commit inicial, e nenhum PR ou push o
+acionava, embora o GitHub o listasse como ativo. O que destravou foi editar o
+arquivo num PR (#50). O `build.yml` do servidor teve a mesma história: os PRs #1
+e #2 de lá não dispararam nada, e o #3, que o editou, disparou. O GitHub não
+documenta isso, então é causa inferida do padrão nos dois repos. **Se o
+repositório for recriado de novo, edite o workflow num PR e confira que o check
+apareceu**: workflow ativo que nunca disparou é indistinguível de workflow que
+passa. PR só de Markdown continua sem disparar (`paths-ignore`).
 
 **O domínio continua sem plugins**, e é por isso que são dois projetos e não uma
 config: `domain/` é puro por regra (o `biome.json` bloqueia React, Router, Query
