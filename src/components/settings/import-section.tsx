@@ -223,7 +223,7 @@ export function ImportSection() {
             oposto — uma TRAZ obras de fora, a outra relê o que já está dentro.
             A divisória diz isso sem precisar de um título de seção novo.
           */}
-          <FillBox pending={status.data?.pending ?? 0} />
+          <FillBox pending={status.data?.pending ?? 0} job={enriching} />
 
           <RefreshBox job={refreshing} />
         </div>
@@ -402,6 +402,10 @@ function CsvBox({ mode, busy }: { mode: ImportMode; busy: boolean }) {
         <p className="max-w-prose text-faint text-xs">{copy.csv.columns}</p>
       </div>
 
+      {start.isError && (
+        <p className="text-danger text-xs">{start.error.message}</p>
+      )}
+
       <ActionRow>
         <Button
           disabled={busy || !file || start.isPending}
@@ -473,6 +477,10 @@ function ProfileBox({
         />
         <p className="text-faint text-xs">{copy.profile.hint}</p>
       </div>
+
+      {start.isError && (
+        <p className="text-danger text-xs">{start.error.message}</p>
+      )}
 
       <ActionRow>
         <Button
@@ -946,6 +954,10 @@ function WorkCard({
             : copy.running.someoneElse}
       </p>
 
+      {fill.isError && (
+        <p className="text-danger text-xs">{fill.error.message}</p>
+      )}
+
       {mine && (
         <div className="flex flex-wrap justify-end gap-2">
           {stopped ? (
@@ -1079,30 +1091,65 @@ function RefreshBox({ job }: { job: ImportJob | null }) {
  * **É a mesma ação do `Continue`** do cartão parado — aquecer pula o que já
  * está guardado, então retomar é rodar de novo. Uma ação, duas situações.
  */
-function FillBox({ pending }: { pending: number }) {
+function FillBox({ pending, job }: { pending: number; job: ImportJob | null }) {
   const fill = useFillMissing()
+  const cancel = useCancelImport()
   const copy_ = importCopy.fill
   const nada = pending === 0
+  const running = job?.status === 'running'
+  const ours = running && job.source === null
+  const stopping = job?.cancelRequestedAt != null
+  const climbing = useClimbingNumber(job?.processed ?? 0)
 
   return (
-    <div className="flex flex-col gap-1.5 border-line border-t pt-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
+    <div className="flex flex-col gap-3 border-line border-t pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="font-medium text-ink text-sm">{copy_.title}</p>
-        <Button
-          variant="outline"
-          disabled={nada || fill.isPending}
-          title={nada ? copy_.noneWhy : undefined}
-          onClick={() => fill.mutate()}
-        >
-          {nada
-            ? copy_.none
-            : fill.isPending
-              ? copy_.starting
-              : copy_.start(pending)}
-        </Button>
+        {ours ? (
+          job.total === null ? (
+            <p className="flex items-center gap-2 text-muted text-sm">
+              <span
+                aria-hidden
+                className="wp-import-pulse size-1.5 rounded-full bg-ink"
+              />
+              {copy_.starting}
+            </p>
+          ) : (
+            <p className="font-mono text-ink text-sm tabular-nums">
+              {importCopy.refresh.counter(climbing, job.total)}
+            </p>
+          )
+        ) : (
+          <Button
+            variant="outline"
+            disabled={nada || running || fill.isPending}
+            title={nada ? copy_.noneWhy : undefined}
+            onClick={() => fill.mutate()}
+          >
+            {nada
+              ? copy_.none
+              : fill.isPending
+                ? copy_.starting
+                : copy_.start(pending)}
+          </Button>
+        )}
       </div>
       <p className="max-w-prose text-muted text-sm">{copy_.body}</p>
       <p className="max-w-prose text-faint text-xs">{copy_.note}</p>
+      {fill.isError && (
+        <p className="text-danger text-xs">{fill.error.message}</p>
+      )}
+      {ours && (
+        <div className="flex justify-end">
+          <Button
+            variant="outline"
+            disabled={stopping || cancel.isPending}
+            onClick={() => cancel.mutate(job.id)}
+          >
+            {stopping ? copy.running.stopping : copy.running.stop}
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

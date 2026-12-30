@@ -233,25 +233,31 @@ export function UnitList({
   /** O contador da obra. Nulo quando ela não é sua. */
   progress: number | null
   /**
-   * Quantas unidades vêm ANTES deste grupo.
+   * Quantas unidades vêm ANTES deste grupo. Nulo quando o grupo não entra no
+   * contador (como especiais / temporada 0): aí nenhuma unidade aparece como
+   * vista nem oferece marcar progresso.
    *
    * O contador é absoluto — "22 / 36" atravessa as temporadas —, então o
    * episódio 3 da segunda temporada é a unidade `offset + 3`. Quem sabe o
    * offset é quem conhece os grupos anteriores.
    */
-  offset?: number
+  offset?: number | null
   onIrPara?: (absolute: number) => void
 }) {
   return (
     <ul className="-mx-2 flex max-w-4xl flex-col">
       {units.map((unit) => {
-        const absolute = offset + unit.number
+        const absolute = offset === null ? null : offset + unit.number
         return (
           <UnitRow
             key={unit.number}
             unit={unit}
-            seen={progress === null ? null : progress >= absolute}
-            onMark={() => onIrPara?.(absolute)}
+            seen={
+              progress === null || absolute === null
+                ? null
+                : progress >= absolute
+            }
+            onMark={absolute === null ? undefined : () => onIrPara?.(absolute)}
           />
         )
       })}

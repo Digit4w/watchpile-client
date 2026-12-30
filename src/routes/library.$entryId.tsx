@@ -539,8 +539,8 @@ function Units({
   return (
     <UnitList
       units={units.data.units}
-      progress={progress}
-      offset={offset ?? 0}
+      progress={projection ? null : progress}
+      offset={offset}
       onIrPara={
         offset === null || projection
           ? undefined

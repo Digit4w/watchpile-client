@@ -1,12 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import type { Rect } from '@/domain/cover'
-import {
-  COVER_MAX_BYTES,
-  centeredSquare,
-  clampSquare,
-  dragToImageScale,
-} from '@/domain/cover'
+import { COVER_MAX_BYTES, centeredSquare, clampSquare } from '@/domain/cover'
 import type { Pile } from '@/domain/media'
 import {
   useRemovePileCover,
@@ -71,15 +66,15 @@ function Framing({
     if (!start) {
       return
     }
-    // O dedo anda em pixels de TELA; o recorte anda em pixels de IMAGEM. Sem
-    // esta conversão, arrastar 10px numa foto de 4000px moveria o recorte 10
-    // pixels de imagem — um movimento que não sai do lugar.
-    const factor = dragToImageScale(start.rect, PREVIEW)
+    // O dedo move o quadrado na mesma direção em que arrasta; como a prévia
+    // desenha `rect.x * displayScale`, 1 px de tela vale `1 / displayScale` px
+    // de imagem.
+    const factor = 1 / displayScale
     onRect(
       clampSquare(
         {
-          x: start.rect.x - (event.clientX - start.x) * factor,
-          y: start.rect.y - (event.clientY - start.y) * factor,
+          x: start.rect.x + (event.clientX - start.x) * factor,
+          y: start.rect.y + (event.clientY - start.y) * factor,
           size: start.rect.size,
         },
         image.width,

@@ -192,9 +192,15 @@ export function EntryMenu({
         trigger={
           <button
             type="button"
+            data-card-menu=""
             className={TRIGGER[variant]}
             aria-label={appCopy.entry.moreActions}
             title={appCopy.entry.moreActions}
+            onPointerDown={(event) => {
+              if (reorder?.on) {
+                event.stopPropagation()
+              }
+            }}
           >
             <MoreIcon size={variant === 'row' ? 16 : 14} />
           </button>

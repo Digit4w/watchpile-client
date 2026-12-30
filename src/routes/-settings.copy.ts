@@ -309,6 +309,8 @@ export const settingsCopy = {
      */
     upToDate: 'This is the newest version published.',
     neverChecked: 'This server has not looked for a newer version yet.',
+    unanswered: 'The last check did not find out what the newest version is.',
+    disabled: 'Update checks are off.',
     checkedAt: (when: string) => `Last checked ${when}.`,
     checkNow: 'Check now',
     checking: 'Checking…',
@@ -428,6 +430,7 @@ export const settingsCopy = {
       testDetail: 'Provider response',
       attribution: 'Attribution',
       save: 'Save',
+      saveFailed: "Couldn't save. Try again.",
       cancel: 'Cancel',
     },
     /**
