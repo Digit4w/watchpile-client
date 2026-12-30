@@ -171,10 +171,10 @@ export function SearchRefused({
    * provedores seria pedir que ele conserte uma configuração que está certa, e
    * a copy do endpoint de teste já dizia isso enquanto esta não.
    */
+  const toMediaTypes = isAdmin && refusal.reason === 'no-provider'
   const toProviders =
     isAdmin &&
-    (refusal.reason === 'no-provider' ||
-      refusal.reason === 'not-configured' ||
+    (refusal.reason === 'not-configured' ||
       refusal.reason === 'provider-refused')
 
   /** Aqui os dois entram: repetir é a saída tanto do `4xx` quanto do `5xx`. */
@@ -201,6 +201,14 @@ export function SearchRefused({
       tom={refusal.severity === 'failure' ? 'danger' : 'neutro'}
       actions={
         <>
+          {toMediaTypes && (
+            <Link
+              to="/settings/media-types"
+              className="inline-flex h-9 items-center justify-center rounded-md border border-line px-4 font-medium text-ink text-sm transition-colors duration-[var(--motion-micro)] ease-chrome hover:bg-raised"
+            >
+              {searchCopy.refusal.openMediaTypes}
+            </Link>
+          )}
           {toProviders && (
             <Link
               to="/settings/providers"

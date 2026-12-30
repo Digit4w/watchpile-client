@@ -150,15 +150,24 @@ function Status({
   onInstall: () => void
   downloadPending: boolean
 }) {
+  if (!data.enabled) {
+    return <p className="text-muted text-sm">{copy.disabled}</p>
+  }
+
   if (!data.updateAvailable) {
     /**
-     * **"Nunca conferido" não é "conferido e nada novo"**, e a diferença é o
-     * que a tela sabe. A segunda frase tranquiliza; a primeira explicaria por
-     * que o botão ao lado ainda não foi usado.
+     * **"Nunca conferido", "conferido sem resposta" e "conferido e nada novo"**
+     * são três fatos diferentes. Se a primeira checagem falhou (`latest === null`
+     * com `checkedAt` preenchido), afirmar que esta é a versão mais nova seria
+     * inventar um resultado que nunca chegou.
      */
     return (
       <p className="text-muted text-sm">
-        {data.checkedAt ? copy.upToDate : copy.neverChecked}
+        {data.latest !== null
+          ? copy.upToDate
+          : data.checkedAt
+            ? copy.unanswered
+            : copy.neverChecked}
       </p>
     )
   }

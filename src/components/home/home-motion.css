@@ -308,7 +308,7 @@
  * mentindo.
  */
 .wp-card-moving a,
-.wp-card-moving .wp-card-shortcut {
+.wp-card-moving .wp-card-shortcut:not([data-card-menu]) {
   pointer-events: none;
 }
 
