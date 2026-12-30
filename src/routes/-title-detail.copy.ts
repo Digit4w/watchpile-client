@@ -81,7 +81,8 @@ export const titleDetailCopy = {
     /** A recusa que é de escolha, não de falha: já se vinculou tudo que há. */
     allLinked: 'Every source for this type is already linked.',
     noSource: 'No provider serves this type yet.',
-    noSourceAdmin: 'Connect one in Settings › Providers.',
+    noSourceAdmin: 'Connect one in Settings › Media types.',
+    openMediaTypes: 'Open media types',
     openProviders: 'Open providers',
     searchLabel: 'Search the provider',
     searching: 'Searching…',

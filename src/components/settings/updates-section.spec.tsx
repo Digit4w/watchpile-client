@@ -60,18 +60,22 @@ beforeEach(() => {
 })
 
 describe('when there is nothing newer', () => {
-  it('tells apart "never checked" from "checked, nothing new"', async () => {
-    // The two are not the same thing, and the difference is what the screen
-    // knows. The second reassures; the first explains why the button next to
-    // it has not been used.
-    serve({ checkedAt: null })
+  it('tells apart "never checked", "unanswered" and "checked, nothing new"', async () => {
+    serve({ checkedAt: null, latest: null })
     const { unmount } = render(<UpdatesSection />)
     expect(
       await screen.findByText(/has not looked for a newer version/i),
     ).toBeInTheDocument()
     unmount()
 
-    serve({ checkedAt: new Date().toISOString() })
+    serve({ checkedAt: new Date().toISOString(), latest: null })
+    const second = render(<UpdatesSection />)
+    expect(
+      await screen.findByText(/did not find out what the newest version is/i),
+    ).toBeInTheDocument()
+    second.unmount()
+
+    serve({ checkedAt: new Date().toISOString(), latest: 'v0.1.0' })
     render(<UpdatesSection />)
     expect(
       await screen.findByText(/newest version published/i),
@@ -79,7 +83,11 @@ describe('when there is nothing newer', () => {
   })
 
   it('offers no download, because there is nothing to download', async () => {
-    serve({ canInstall: true, checkedAt: new Date().toISOString() })
+    serve({
+      canInstall: true,
+      checkedAt: new Date().toISOString(),
+      latest: 'v0.1.0',
+    })
 
     render(<UpdatesSection />)
 

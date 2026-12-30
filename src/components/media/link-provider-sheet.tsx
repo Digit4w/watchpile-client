@@ -119,13 +119,18 @@ export function LinkProviderSheet({
     // Nenhum provedor serve este tipo. A tela responde sozinha, sem ida à rede.
     if (!all) {
       return (
-        <Refusal title={copy.noSource} body={copy.noSourceAdmin}>
-          <Link
-            to="/settings/providers"
-            className="text-ink text-xs underline underline-offset-2"
-          >
-            {copy.openProviders}
-          </Link>
+        <Refusal
+          title={copy.noSource}
+          body={isAdmin ? copy.noSourceAdmin : undefined}
+        >
+          {isAdmin && (
+            <Link
+              to="/settings/media-types"
+              className="text-ink text-xs underline underline-offset-2"
+            >
+              {copy.openMediaTypes}
+            </Link>
+          )}
         </Refusal>
       )
     }

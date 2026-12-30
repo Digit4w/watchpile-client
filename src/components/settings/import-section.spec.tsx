@@ -340,3 +340,52 @@ describe('a varredura da biblioteca', () => {
     expect(screen.getByText('Refresh title data')).toBeInTheDocument()
   })
 })
+
+describe('preencher o que falta e recusas ao iniciar', () => {
+  const PREENCHENDO = {
+    ...TERMINADO,
+    id: 4,
+    kind: 'enrich' as const,
+    source: null,
+    status: 'running' as const,
+    total: 50,
+    processed: 12,
+    finishedAt: null,
+  }
+
+  it('mostra o andamento e Stop no Fill in quando um enriquecimento avulso roda', async () => {
+    vi.mocked(importService.status).mockResolvedValue(
+      status({ enriching: PREENCHENDO, pending: 38 }),
+    )
+
+    render(<ImportSection />)
+
+    expect(await screen.findByText('12 / 50')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /Fill in/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('mostra a recusa quando começar um import falha', async () => {
+    vi.mocked(importService.status).mockResolvedValue(
+      status({
+        sources: [{ slug: 'mal', available: true, reason: null }],
+      }),
+    )
+    vi.mocked(importService.startProfile).mockRejectedValue(
+      new Error('Another import is already running'),
+    )
+
+    render(<ImportSection />)
+    const campo = await screen.findByPlaceholderText(
+      'Your MyAnimeList username',
+    )
+    fireEvent.change(campo, { target: { value: 'hatrask' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }))
+
+    expect(
+      await screen.findByText('Another import is already running'),
+    ).toBeInTheDocument()
+  })
+})

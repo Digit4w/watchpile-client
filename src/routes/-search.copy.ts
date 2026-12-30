@@ -136,6 +136,7 @@ export const searchCopy = {
     unreachable: 'The source could not be reached',
     /** Só pra admin: quem não é não recebe botão que não pode usar. */
     openProviders: 'Open providers',
+    openMediaTypes: 'Open media types',
     addManually: 'Add manually',
     retry: 'Try again',
     /**

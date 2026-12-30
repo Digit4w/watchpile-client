@@ -121,9 +121,9 @@ function CredentialField({
           autoComplete="off"
           spellCheck={false}
         />
-        {/* Só existe quando há o que apagar — e apagar é o ÚNICO caminho pra
-         * limpar, porque o campo vazio significa "não mexi". */}
-        {credential.configured &&
+        {/* Só existe quando há chave gravada nesta tela — chave embutida não se
+         * apaga aqui, e o campo vazio significa "não mexi". */}
+        {credential.source === 'stored' &&
           (toDelete ? (
             <Button
               type="button"
@@ -482,6 +482,11 @@ export function ProviderSheet({
           </div>
 
           <SheetFooter className="border-line border-t">
+            {update.isError && (
+              <p className="text-danger text-xs">
+                {update.error.message || copy.saveFailed}
+              </p>
+            )}
             <Button
               type="submit"
               disabled={update.isPending}
